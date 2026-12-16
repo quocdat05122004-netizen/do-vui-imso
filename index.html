@@ -28,6 +28,9 @@
   .item .t { font-weight:600; margin-bottom:6px; line-height:1.45; }
   .ok { color:var(--ok); } .bad { color:var(--bad); }
   .ex { margin-top:6px; color:#374151; line-height:1.5; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .clock { font-variant-numeric:tabular-nums; font-weight:600; color:var(--accent); }
+  .clock.low { color:var(--bad); }
   .err { color:var(--bad); margin-top:10px; font-size:14px; min-height:1em; }
 </style>
 </head>
@@ -36,7 +39,7 @@
 <script>
 const app = document.getElementById('app');
 const L = ['A','B','C','D'];
-let Q = [], title = '', id = null, cur = 0, ans = {};
+let Q = [], title = '', id = null, cur = 0, ans = {}, limitMs = 0, deadline = 0, skew = 0, tick = null, done = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(){ try { return localStorage.getItem('quiz_id'); } catch(e){ return null; } },
                 set(v){ try { localStorage.setItem('quiz_id', v); } catch(e){} },
@@ -48,9 +51,30 @@ async function api(path, body) {
   return j;
 }
 function head() { return '<h1>' + esc(title) + '</h1>'; }
+const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function setDeadline(d, serverNow) { deadline = d; skew = serverNow - Date.now(); startTick(); }
+function left() { return deadline - (Date.now() + skew); }
+function startTick() {
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const el = document.getElementById('clock');
+    const ms = left();
+    if (el) { el.textContent = fmt(ms); el.classList.toggle('low', ms <= 60000); }
+    if (ms <= 0 && !done) timeUp();
+  }, 250);
+}
+async function timeUp() {
+  done = true; clearInterval(tick);
+  app.innerHTML = head() + '<p class="muted">Hết giờ! Đang nộp bài…</p>';
+  for (let k = 0; k < 5; k++) {
+    try { return viewResult(await api('/api/finish', { id })); } catch (e) { await new Promise(r => setTimeout(r, 1500)); }
+  }
+  app.innerHTML = head() + '<p class="err">Hết giờ. Không gửi được bài, con tải lại trang nhé.</p>';
+}
 
 function viewName() {
   app.innerHTML = head() +
+    '<p class="muted" style="margin-top:-12px">Có ' + Q.length + ' câu, làm trong ' + Math.round(limitMs / 60000) + ' phút. Bấm Bắt đầu là bắt đầu tính giờ.</p>' +
     '<label class="muted" for="nm">Nhập tên của con</label>' +
     '<div style="margin-top:8px"><input id="nm" type="text" maxlength="60" autocomplete="off" placeholder="Ví dụ: Nguyễn Minh An"></div>' +
     '<div class="row"><span></span><button id="go">Bắt đầu</button></div><div class="err" id="err"></div>';
@@ -60,7 +84,7 @@ function viewName() {
     const name = nm.value.trim();
     if (!name) { document.getElementById('err').textContent = 'Con hãy nhập tên nhé.'; return; }
     go.disabled = true;
-    try { const r = await api('/api/start', { name }); id = r.id; store.set(id); cur = 0; ans = {}; viewQ(); }
+    try { const r = await api('/api/start', { name }); id = r.id; store.set(id); cur = 0; ans = {}; setDeadline(r.deadline, r.now); viewQ(); }
     catch (e) { go.disabled = false; document.getElementById('err').textContent = 'Không kết nối được, con thử lại nhé.'; }
   };
   go.onclick = start; nm.onkeydown = e => { if (e.key === 'Enter') start(); };
@@ -69,7 +93,7 @@ function viewName() {
 function viewQ() {
   const x = Q[cur], last = cur === Q.length - 1;
   app.innerHTML = head() +
-    '<div class="muted">Câu ' + (cur + 1) + ' / ' + Q.length + '</div>' +
+    '<div class="top"><div class="muted">Câu ' + (cur + 1) + ' / ' + Q.length + '</div><div class="clock' + (left() <= 60000 ? ' low' : '') + '" id="clock">' + fmt(left()) + '</div></div>' +
     '<div class="bar"><div style="width:' + ((cur + 1) / Q.length * 100) + '%"></div></div>' +
     '<p class="q">' + esc(x.q) + '</p>' +
     x.options.map((o, i) => '<button class="opt' + (ans[cur] === i ? ' sel' : '') + '" data-i="' + i + '"><b>' + L[i] + '.</b>' + esc(o) + '</button>').join('') +
@@ -80,7 +104,7 @@ function viewQ() {
     const i = Number(b.dataset.i); ans[cur] = i;
     app.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
     document.getElementById('next').disabled = false;
-    api('/api/answer', { id, q: cur, choice: i, next: cur }).catch(() => {});
+    api('/api/answer', { id, q: cur, choice: i, next: cur }).catch(e => { if (e.status === 409 && !done) timeUp(); });
   });
   document.getElementById('back').onclick = () => { cur--; api('/api/position', { id, q: cur }).catch(()=>{}); viewQ(); };
   document.getElementById('next').onclick = async () => {
@@ -92,12 +116,13 @@ function viewQ() {
         if (missing.length) { btn.disabled = false; document.getElementById('err').textContent = 'Con chưa làm câu ' + missing.map(i => i + 1).join(', ') + '.'; return; }
         viewResult(await api('/api/finish', { id }));
       } else { cur++; viewQ(); }
-    } catch (e) { btn.disabled = false; document.getElementById('err').textContent = 'Không gửi được, con bấm lại nhé.'; }
+    } catch (e) { if (e.status === 409) return timeUp(); btn.disabled = false; document.getElementById('err').textContent = 'Không gửi được, con bấm lại nhé.'; }
   };
 }
 
 function viewResult(r) {
-  app.innerHTML = head() +
+  done = true; clearInterval(tick);
+  app.innerHTML = head() + (r.timedOut ? '<p class="bad" style="margin-top:-8px">Hết giờ, bài được nộp tự động.</p>' : '') +
     '<div class="muted">Kết quả của con</div><div class="score">' + r.score + ' / ' + r.total + '</div>' +
     '<p class="muted" style="margin-top:0">' + (r.score === r.total ? 'Xuất sắc! Con làm đúng hết.' : r.score >= r.total - 2 ? 'Tốt lắm! Xem lại các câu sai bên dưới nhé.' : 'Con xem kĩ cách làm bên dưới nhé.') + '</p>' +
     r.detail.map((d, i) => '<div class="item"><div class="t">Câu ' + (i + 1) + '. ' + esc(d.q) + '</div>' +
@@ -108,7 +133,7 @@ function viewResult(r) {
 }
 
 (async () => {
-  try { const r = await api('/api/questions'); Q = r.questions; title = r.title; }
+  try { const r = await api('/api/questions'); Q = r.questions; title = r.title; limitMs = r.limitMs; }
   catch (e) { app.innerHTML = head() + '<p class="err">Không tải được đề, con tải lại trang nhé.</p>'; return; }
   const saved = store.get();
   if (saved) {
@@ -116,7 +141,7 @@ function viewResult(r) {
       const s = await api('/api/session?id=' + encodeURIComponent(saved));
       id = saved;
       if (s.finished) return viewResult(s.result);
-      ans = {}; Object.entries(s.answers).forEach(([k, v]) => ans[Number(k)] = v); cur = s.current || 0; return viewQ();
+      ans = {}; Object.entries(s.answers).forEach(([k, v]) => ans[Number(k)] = v); cur = s.current || 0; setDeadline(s.deadline, s.now); return viewQ();
     } catch (e) { store.clear(); }
   }
   viewName();

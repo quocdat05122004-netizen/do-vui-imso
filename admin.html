@@ -20,6 +20,7 @@
   .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .dim { color:#c0c4cc; }
   .now { outline:2px solid var(--accent); outline-offset:-3px; border-radius:4px; }
   .tag { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); }
+  .tag.late { border-color:var(--bad); color:var(--bad); }
   .tag.done { border-color:var(--ok); color:var(--ok); }
   .wrap { overflow-x:auto; }
   input, button { font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:8px; }
@@ -46,6 +47,7 @@ function login(msg) {
   document.getElementById('go').onclick = go; k.onkeydown = e => { if (e.key === 'Enter') go(); };
 }
 const t = ms => new Date(ms).toLocaleTimeString('vi-VN', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+const left = s => { const v = Math.max(0, Math.ceil((s.deadline - Date.now()) / 1000)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
 const dur = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
 
 async function load() {
@@ -72,7 +74,7 @@ function render(d) {
     '<div class="wrap"><table><thead><tr><th>#</th><th class="name">Tên</th><th>Trạng thái</th>' +
     Q.map((_, i) => '<th>Câu ' + (i + 1) + '</th>').join('') + '<th>Điểm</th><th>Thời gian</th><th></th></tr></thead><tbody>' +
     (S.length ? S.map((s, n) => '<tr><td class="muted">' + (n + 1) + '</td><td class="name">' + esc(s.name) + '<div class="muted">vào lúc ' + t(s.startedAt) + '</div></td>' +
-      '<td>' + (s.finishedAt ? '<span class="tag done">Đã nộp</span>' : '<span class="tag">Đang làm câu ' + (s.current + 1) + '</span>') + '</td>' +
+      '<td>' + (s.finishedAt ? (s.timedOut ? '<span class="tag late">Hết giờ</span>' : '<span class="tag done">Đã nộp</span>') : '<span class="tag">Câu ' + (s.current + 1) + ' · còn ' + left(s) + '</span>') + '</td>' +
       Q.map((q, i) => { const a = s.answers[i]; const cls = (!s.finishedAt && s.current === i) ? ' now' : '';
         return '<td class="' + cls + '">' + (a === undefined ? '<span class="dim">·</span>' : '<span class="' + (a === q.answer ? 'ok' : 'bad') + '">' + L[a] + (a === q.answer ? ' ✓' : ' ✗') + '</span>') + '</td>'; }).join('') +
       '<td><b>' + s.score + '</b>/' + Q.length + '</td>' +
