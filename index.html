@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --ink:#1f2a37; --muted:#6b7280; --line:#e5e7eb; --accent:#1F3864; --ok:#15803d; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#fff; }
+  main { max-width:560px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:20px; line-height:1.35; margin:0 0 24px; font-weight:650; }
+  .muted { color:var(--muted); font-size:14px; }
+  input[type=text] { width:100%; font-size:18px; padding:14px; border:1px solid var(--line); border-radius:10px; outline:none; }
+  input[type=text]:focus { border-color:var(--accent); }
+  button { font:inherit; font-size:17px; padding:13px 18px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:10px; justify-content:space-between; margin-top:22px; }
+  .bar { height:4px; background:var(--line); border-radius:4px; margin:6px 0 22px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--accent); transition:width .2s; }
+  .q { font-size:19px; line-height:1.5; margin:0 0 18px; }
+  .opt { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:1px solid var(--line); margin:0 0 10px; padding:14px 16px; }
+  .opt b { display:inline-block; width:26px; color:var(--muted); font-weight:600; }
+  .opt.sel { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .score { font-size:40px; font-weight:700; margin:4px 0 2px; }
+  .item { border-top:1px solid var(--line); padding:16px 0; }
+  .item .t { font-weight:600; margin-bottom:6px; line-height:1.45; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .ex { margin-top:6px; color:#374151; line-height:1.5; }
+  .err { color:var(--bad); margin-top:10px; font-size:14px; min-height:1em; }
+</style>
+</head>
+<body>
+<main id="app"><h1>__TITLE__</h1><p class="muted">Đang tải…</p></main>
+<script>
+const app = document.getElementById('app');
+const L = ['A','B','C','D'];
+let Q = [], title = '', id = null, cur = 0, ans = {};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(){ try { return localStorage.getItem('quiz_id'); } catch(e){ return null; } },
+                set(v){ try { localStorage.setItem('quiz_id', v); } catch(e){} },
+                clear(){ try { localStorage.removeItem('quiz_id'); } catch(e){} } };
+async function api(path, body) {
+  const r = await fetch(path, body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Lỗi'), { status: r.status });
+  return j;
+}
+function head() { return '<h1>' + esc(title) + '</h1>'; }
+
+function viewName() {
+  app.innerHTML = head() +
+    '<label class="muted" for="nm">Nhập tên của con</label>' +
+    '<div style="margin-top:8px"><input id="nm" type="text" maxlength="60" autocomplete="off" placeholder="Ví dụ: Nguyễn Minh An"></div>' +
+    '<div class="row"><span></span><button id="go">Bắt đầu</button></div><div class="err" id="err"></div>';
+  const nm = document.getElementById('nm'), go = document.getElementById('go');
+  nm.focus();
+  const start = async () => {
+    const name = nm.value.trim();
+    if (!name) { document.getElementById('err').textContent = 'Con hãy nhập tên nhé.'; return; }
+    go.disabled = true;
+    try { const r = await api('/api/start', { name }); id = r.id; store.set(id); cur = 0; ans = {}; viewQ(); }
+    catch (e) { go.disabled = false; document.getElementById('err').textContent = 'Không kết nối được, con thử lại nhé.'; }
+  };
+  go.onclick = start; nm.onkeydown = e => { if (e.key === 'Enter') start(); };
+}
+
+function viewQ() {
+  const x = Q[cur], last = cur === Q.length - 1;
+  app.innerHTML = head() +
+    '<div class="muted">Câu ' + (cur + 1) + ' / ' + Q.length + '</div>' +
+    '<div class="bar"><div style="width:' + ((cur + 1) / Q.length * 100) + '%"></div></div>' +
+    '<p class="q">' + esc(x.q) + '</p>' +
+    x.options.map((o, i) => '<button class="opt' + (ans[cur] === i ? ' sel' : '') + '" data-i="' + i + '"><b>' + L[i] + '.</b>' + esc(o) + '</button>').join('') +
+    '<div class="row"><button class="ghost" id="back"' + (cur === 0 ? ' disabled' : '') + '>Câu trước</button>' +
+    '<button id="next"' + (ans[cur] === undefined ? ' disabled' : '') + '>' + (last ? 'Nộp bài' : 'Câu tiếp') + '</button></div>' +
+    '<div class="err" id="err"></div>';
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.i); ans[cur] = i;
+    app.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
+    document.getElementById('next').disabled = false;
+    api('/api/answer', { id, q: cur, choice: i, next: cur }).catch(() => {});
+  });
+  document.getElementById('back').onclick = () => { cur--; api('/api/position', { id, q: cur }).catch(()=>{}); viewQ(); };
+  document.getElementById('next').onclick = async () => {
+    const btn = document.getElementById('next'); btn.disabled = true;
+    try {
+      await api('/api/answer', { id, q: cur, choice: ans[cur], next: last ? cur : cur + 1 });
+      if (last) {
+        const missing = Q.map((_, i) => i).filter(i => ans[i] === undefined);
+        if (missing.length) { btn.disabled = false; document.getElementById('err').textContent = 'Con chưa làm câu ' + missing.map(i => i + 1).join(', ') + '.'; return; }
+        viewResult(await api('/api/finish', { id }));
+      } else { cur++; viewQ(); }
+    } catch (e) { btn.disabled = false; document.getElementById('err').textContent = 'Không gửi được, con bấm lại nhé.'; }
+  };
+}
+
+function viewResult(r) {
+  app.innerHTML = head() +
+    '<div class="muted">Kết quả của con</div><div class="score">' + r.score + ' / ' + r.total + '</div>' +
+    '<p class="muted" style="margin-top:0">' + (r.score === r.total ? 'Xuất sắc! Con làm đúng hết.' : r.score >= r.total - 2 ? 'Tốt lắm! Xem lại các câu sai bên dưới nhé.' : 'Con xem kĩ cách làm bên dưới nhé.') + '</p>' +
+    r.detail.map((d, i) => '<div class="item"><div class="t">Câu ' + (i + 1) + '. ' + esc(d.q) + '</div>' +
+      '<div class="' + (d.correct ? 'ok' : 'bad') + '">' + (d.correct ? '✓ Đúng' : '✗ Chưa đúng') +
+      ' — con chọn ' + (d.chosen === null ? '(bỏ trống)' : L[d.chosen] + '. ' + esc(d.options[d.chosen])) + '</div>' +
+      (d.correct ? '' : '<div>Đáp án: <b>' + L[d.answer] + '. ' + esc(d.options[d.answer]) + '</b></div>') +
+      '<div class="ex">' + esc(d.explain) + '</div></div>').join('');
+}
+
+(async () => {
+  try { const r = await api('/api/questions'); Q = r.questions; title = r.title; }
+  catch (e) { app.innerHTML = head() + '<p class="err">Không tải được đề, con tải lại trang nhé.</p>'; return; }
+  const saved = store.get();
+  if (saved) {
+    try {
+      const s = await api('/api/session?id=' + encodeURIComponent(saved));
+      id = saved;
+      if (s.finished) return viewResult(s.result);
+      ans = {}; Object.entries(s.answers).forEach(([k, v]) => ans[Number(k)] = v); cur = s.current || 0; return viewQ();
+    } catch (e) { store.clear(); }
+  }
+  viewName();
+})();
+</script>
+</body>
+</html>

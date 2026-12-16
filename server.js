@@ -1,0 +1,115 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const QUESTIONS = require('./questions');
+
+const PORT = process.env.PORT || 3000;
+const ADMIN_KEY = process.env.ADMIN_KEY || 'thaydat';
+const TITLE = process.env.QUIZ_TITLE || 'Đố vui Lớp Toán IMSO thầy Đạt ngày 16/12/2026';
+const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'results.json');
+
+let sessions = {};
+try { sessions = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { sessions = {}; }
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(sessions)); } catch (e) { console.error('save failed', e.message); }
+  }, 300);
+}
+
+const page = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/__TITLE__/g, TITLE);
+
+function send(res, code, body, type = 'application/json; charset=utf-8') {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let d = '';
+    req.on('data', (c) => { d += c; if (d.length > 1e5) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(d || '{}')); } catch (e) { resolve({}); } });
+  });
+}
+function publicQuestions() { return QUESTIONS.map((x) => ({ q: x.q, options: x.options })); }
+function grade(s) {
+  const detail = QUESTIONS.map((x, i) => ({
+    q: x.q, options: x.options, chosen: s.answers[i] ?? null, answer: x.answer, correct: s.answers[i] === x.answer, explain: x.explain
+  }));
+  return { score: detail.filter((d) => d.correct).length, total: QUESTIONS.length, detail };
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (req.method === 'GET' && p === '/') return send(res, 200, page('index.html'), 'text/html; charset=utf-8');
+    if (req.method === 'GET' && p === '/admin') return send(res, 200, page('admin.html'), 'text/html; charset=utf-8');
+    if (req.method === 'GET' && p === '/api/questions') return send(res, 200, { title: TITLE, questions: publicQuestions() });
+
+    if (req.method === 'POST' && p === '/api/start') {
+      const b = await readBody(req);
+      const name = String(b.name || '').trim().slice(0, 60);
+      if (!name) return send(res, 400, { error: 'Thiếu tên' });
+      const id = crypto.randomBytes(8).toString('hex');
+      sessions[id] = { id, name, startedAt: Date.now(), current: 0, answers: {}, finishedAt: null };
+      save();
+      return send(res, 200, { id });
+    }
+    if (req.method === 'GET' && p === '/api/session') {
+      const s = sessions[url.searchParams.get('id')];
+      if (!s) return send(res, 404, { error: 'not found' });
+      return send(res, 200, { name: s.name, current: s.current, answers: s.answers, finished: !!s.finishedAt, result: s.finishedAt ? grade(s) : null });
+    }
+    if (req.method === 'POST' && p === '/api/answer') {
+      const b = await readBody(req);
+      const s = sessions[b.id];
+      if (!s) return send(res, 404, { error: 'not found' });
+      if (s.finishedAt) return send(res, 409, { error: 'Đã nộp bài' });
+      const q = Number(b.q), c = Number(b.choice);
+      if (!(q >= 0 && q < QUESTIONS.length) || !(c >= 0 && c < QUESTIONS[q].options.length)) return send(res, 400, { error: 'bad' });
+      s.answers[q] = c;
+      s.current = Math.min(QUESTIONS.length - 1, Math.max(0, Number(b.next ?? q)));
+      s.lastAt = Date.now();
+      save();
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/position') {
+      const b = await readBody(req);
+      const s = sessions[b.id];
+      if (s && !s.finishedAt) { s.current = Math.min(QUESTIONS.length - 1, Math.max(0, Number(b.q) || 0)); s.lastAt = Date.now(); save(); }
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/finish') {
+      const b = await readBody(req);
+      const s = sessions[b.id];
+      if (!s) return send(res, 404, { error: 'not found' });
+      if (!s.finishedAt) { s.finishedAt = Date.now(); save(); }
+      return send(res, 200, grade(s));
+    }
+
+    if (p.startsWith('/api/admin')) {
+      if (url.searchParams.get('key') !== ADMIN_KEY) return send(res, 401, { error: 'Sai mật khẩu' });
+      if (req.method === 'GET' && p === '/api/admin') {
+        const list = Object.values(sessions).sort((a, b) => a.startedAt - b.startedAt).map((s) => ({
+          id: s.id, name: s.name, startedAt: s.startedAt, finishedAt: s.finishedAt, lastAt: s.lastAt || s.startedAt, current: s.current,
+          answers: s.answers, score: grade(s).score
+        }));
+        return send(res, 200, { title: TITLE, questions: QUESTIONS, sessions: list });
+      }
+      if (req.method === 'POST' && p === '/api/admin/delete') {
+        const b = await readBody(req);
+        if (b.id === '*') sessions = {}; else delete sessions[b.id];
+        save();
+        return send(res, 200, { ok: true });
+      }
+    }
+    send(res, 404, { error: 'not found' });
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { error: 'server error' });
+  }
+});
+server.listen(PORT, () => console.log('Quiz running on port ' + PORT));
