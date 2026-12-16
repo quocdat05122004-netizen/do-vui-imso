@@ -7,8 +7,8 @@ module.exports = [
     explain: 'Số chia hết cho 9 khi tổng các chữ số chia hết cho 9. 4 + ☐ + 7 = 11 + ☐ phải bằng 18, nên ☐ = 7. Số đó là 477.' },
   { q: 'Số nào chia hết cho 4?', options: ['314', '526', '732', '918'], answer: 2,
     explain: 'Số chia hết cho 4 khi hai chữ số cuối tạo thành số chia hết cho 4. 32 = 4 × 8, còn 14, 26, 18 không chia hết cho 4.' },
-  { q: 'Có 47 cái kẹo chia đều cho 6 bạn. Mỗi bạn được nhiều nhất bao nhiêu cái và còn thừa mấy cái?', options: ['7 cái, thừa 5 cái', '8 cái, thừa 1 cái', '7 cái, thừa 4 cái', '6 cái, thừa 11 cái'], answer: 0,
-    explain: '47 = 6 × 7 + 5. Mỗi bạn được 7 cái, thừa 5 cái (số thừa phải nhỏ hơn 6).' },
-  { q: 'Thử thách: Một túi bi có từ 20 đến 40 viên. Chia đều cho 2 bạn thì thừa 1 viên, chia đều cho 5 bạn thì thừa 4 viên, chia đều cho 3 bạn thì vừa hết. Túi có bao nhiêu viên bi?', options: ['24 viên', '29 viên', '35 viên', '39 viên'], answer: 3,
-    explain: 'Chia 5 thừa 4 nên chữ số tận cùng là 4 hoặc 9; chia 2 thừa 1 (số lẻ) nên tận cùng là 9: có thể là 29 hoặc 39. Chia hết cho 3: 2 + 9 = 11 (không), 3 + 9 = 12 (có). Vậy túi có 39 viên.' }
+  { q: 'Số nào chia hết cho cả 2 và 3?', options: ['235', '234', '321', '142'], answer: 1,
+    explain: 'Chia hết cho 2: chữ số tận cùng chẵn. Chia hết cho 3: tổng các chữ số chia hết cho 3. 234 có tận cùng 4 (chẵn) và 2 + 3 + 4 = 9. Số 235 và 321 lẻ; 142 có tổng 7.' },
+  { q: 'Thử thách: Số nhỏ nhất có 3 chữ số chia hết cho cả 2, 3 và 5 là số nào?', options: ['100', '105', '120', '150'], answer: 2,
+    explain: 'Chia hết cho cả 2 và 5 thì tận cùng là 0: thử 100, 110, 120, … Cần thêm tổng các chữ số chia hết cho 3: 100 (tổng 1), 110 (tổng 2), 120 (tổng 3, được). Vậy số cần tìm là 120.' }
 ];
