@@ -12,6 +12,16 @@ const DATA_FILE = path.join(DATA_DIR, 'results.json');
 
 let sessions = {};
 try { sessions = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { sessions = {}; }
+// Tự xoá kết quả của các ngày trước (tính theo giờ Việt Nam, UTC+7)
+const vnDay = (ms) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 10);
+function prune() {
+  const today = vnDay(Date.now());
+  let removed = 0;
+  for (const [id, s] of Object.entries(sessions)) if (vnDay(s.startedAt) !== today) { delete sessions[id]; removed++; }
+  if (removed) { console.log('Đã tự xoá ' + removed + ' lượt làm của ngày trước'); save(); }
+}
+setInterval(prune, 10 * 60 * 1000);
+
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
@@ -93,6 +103,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin')) {
       if (url.searchParams.get('key') !== ADMIN_KEY) return send(res, 401, { error: 'Sai mật khẩu' });
       if (req.method === 'GET' && p === '/api/admin') {
+        prune();
         const list = Object.values(sessions).sort((a, b) => a.startedAt - b.startedAt).map((s) => ({
           id: s.id, name: s.name, startedAt: s.startedAt, finishedAt: s.finishedAt, lastAt: s.lastAt || s.startedAt, current: s.current,
           answers: s.answers, score: grade(s).score
@@ -112,4 +123,5 @@ const server = http.createServer(async (req, res) => {
     send(res, 500, { error: 'server error' });
   }
 });
-server.listen(PORT, () => console.log('Quiz running on port ' + PORT));
+prune();
+server.listen(PORT, () => console.log('Quiz running on port ' + PORT + ', data: ' + DATA_FILE));
