@@ -39,11 +39,11 @@
 <script>
 const app = document.getElementById('app');
 const L = ['A','B','C','D'];
-let Q = [], title = '', id = null, cur = 0, ans = {}, limitMs = 0, deadline = 0, skew = 0, tick = null, done = false;
+let Q = [], title = '', id = null, cur = 0, ans = {}, limitMs = 0, quizId = '', deadline = 0, skew = 0, tick = null, done = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store = { get(){ try { return localStorage.getItem('quiz_id'); } catch(e){ return null; } },
-                set(v){ try { localStorage.setItem('quiz_id', v); } catch(e){} },
-                clear(){ try { localStorage.removeItem('quiz_id'); } catch(e){} } };
+const store = { get(){ try { return localStorage.getItem('quiz_' + quizId); } catch(e){ return null; } },
+                set(v){ try { localStorage.setItem('quiz_' + quizId, v); } catch(e){} },
+                clear(){ try { localStorage.removeItem('quiz_' + quizId); } catch(e){} } };
 async function api(path, body) {
   const r = await fetch(path, body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {});
   const j = await r.json().catch(() => ({}));
@@ -74,7 +74,7 @@ async function timeUp() {
 
 function viewName() {
   app.innerHTML = head() +
-    '<p class="muted" style="margin-top:-12px">Có ' + Q.length + ' câu, làm trong ' + Math.round(limitMs / 60000) + ' phút. Bấm Bắt đầu là bắt đầu tính giờ.</p>' +
+    '<p class="muted" style="margin-top:-12px">Có ' + Q.length + ' câu, làm trong ' + Math.round(limitMs / 60000) + ' phút. Bấm Bắt đầu là bắt đầu tính giờ. Bấm Câu tiếp là chốt đáp án, không quay lại sửa được.</p>' +
     '<label class="muted" for="nm">Nhập tên của con</label>' +
     '<div style="margin-top:8px"><input id="nm" type="text" maxlength="60" autocomplete="off" placeholder="Ví dụ: Nguyễn Minh An"></div>' +
     '<div class="row"><span></span><button id="go">Bắt đầu</button></div><div class="err" id="err"></div>';
@@ -85,7 +85,7 @@ function viewName() {
     if (!name) { document.getElementById('err').textContent = 'Con hãy nhập tên nhé.'; return; }
     go.disabled = true;
     try { const r = await api('/api/start', { name }); id = r.id; store.set(id); cur = 0; ans = {}; setDeadline(r.deadline, r.now); viewQ(); }
-    catch (e) { go.disabled = false; document.getElementById('err').textContent = 'Không kết nối được, con thử lại nhé.'; }
+    catch (e) { go.disabled = false; document.getElementById('err').textContent = e.status === 409 ? 'Tên này đã có bài làm rồi. Nếu con chưa làm, con báo thầy nhé.' : 'Không kết nối được, con thử lại nhé.'; }
   };
   go.onclick = start; nm.onkeydown = e => { if (e.key === 'Enter') start(); };
 }
@@ -97,16 +97,15 @@ function viewQ() {
     '<div class="bar"><div style="width:' + ((cur + 1) / Q.length * 100) + '%"></div></div>' +
     '<p class="q">' + esc(x.q) + '</p>' +
     x.options.map((o, i) => '<button class="opt' + (ans[cur] === i ? ' sel' : '') + '" data-i="' + i + '"><b>' + L[i] + '.</b>' + esc(o) + '</button>').join('') +
-    '<div class="row"><button class="ghost" id="back"' + (cur === 0 ? ' disabled' : '') + '>Câu trước</button>' +
+    '<div class="row"><span class="muted" style="align-self:center">Chọn xong bấm ' + (last ? 'Nộp bài' : 'Câu tiếp') + ' để chốt</span>' +
     '<button id="next"' + (ans[cur] === undefined ? ' disabled' : '') + '>' + (last ? 'Nộp bài' : 'Câu tiếp') + '</button></div>' +
     '<div class="err" id="err"></div>';
   app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const i = Number(b.dataset.i); ans[cur] = i;
     app.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o === b));
     document.getElementById('next').disabled = false;
-    api('/api/answer', { id, q: cur, choice: i, next: cur }).catch(e => { if (e.status === 409 && !done) timeUp(); });
+    api('/api/answer', { id, q: cur, choice: i, next: cur }).catch(e => { if (e.status === 409 && !done) timeUp(); else if (e.status === 423) resync(); });
   });
-  document.getElementById('back').onclick = () => { cur--; api('/api/position', { id, q: cur }).catch(()=>{}); viewQ(); };
   document.getElementById('next').onclick = async () => {
     const btn = document.getElementById('next'); btn.disabled = true;
     try {
@@ -116,8 +115,12 @@ function viewQ() {
         if (missing.length) { btn.disabled = false; document.getElementById('err').textContent = 'Con chưa làm câu ' + missing.map(i => i + 1).join(', ') + '.'; return; }
         viewResult(await api('/api/finish', { id }));
       } else { cur++; viewQ(); }
-    } catch (e) { if (e.status === 409) return timeUp(); btn.disabled = false; document.getElementById('err').textContent = 'Không gửi được, con bấm lại nhé.'; }
+    } catch (e) { if (e.status === 409) return timeUp(); if (e.status === 423) return resync(); btn.disabled = false; document.getElementById('err').textContent = 'Không gửi được, con bấm lại nhé.'; }
   };
+}
+
+async function resync() {
+  try { const s = await api('/api/session?id=' + encodeURIComponent(id)); if (s.finished) return viewResult(s.result); ans = {}; Object.entries(s.answers).forEach(([k, v]) => ans[Number(k)] = v); cur = s.current || 0; viewQ(); } catch (e) {}
 }
 
 function viewResult(r) {
@@ -133,7 +136,7 @@ function viewResult(r) {
 }
 
 (async () => {
-  try { const r = await api('/api/questions'); Q = r.questions; title = r.title; limitMs = r.limitMs; }
+  try { const r = await api('/api/questions'); Q = r.questions; title = r.title; limitMs = r.limitMs; quizId = r.quizId; }
   catch (e) { app.innerHTML = head() + '<p class="err">Không tải được đề, con tải lại trang nhé.</p>'; return; }
   const saved = store.get();
   if (saved) {

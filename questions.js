@@ -1,14 +1,14 @@
 module.exports = [
-  { q: 'Tìm số tiếp theo của dãy: 3, 7, 11, 15, …', options: ['17', '18', '19', '20'], answer: 2,
-    explain: 'Mỗi số hơn số đứng trước 4 đơn vị, nên số tiếp theo là 15 + 4 = 19.' },
-  { q: 'Dãy số 2, 4, 6, 8, …, 40 có bao nhiêu số?', options: ['19 số', '20 số', '21 số', '38 số'], answer: 1,
-    explain: 'Hai số liền nhau cách nhau 2. Số các số = (40 − 2) : 2 + 1 = 20.' },
-  { q: 'Lan xâu hạt cườm theo thứ tự: đỏ, xanh, vàng, đỏ, xanh, vàng, … Hạt thứ 20 màu gì?', options: ['Đỏ', 'Xanh', 'Vàng', 'Không biết được'], answer: 1,
-    explain: 'Cứ 3 hạt lặp lại một lần. 20 = 3 × 6 + 2, nên hạt thứ 20 giống hạt thứ 2: màu xanh.' },
-  { q: 'Có 23 cái kẹo chia đều cho 4 bạn. Mỗi bạn được nhiều nhất bao nhiêu cái và còn thừa mấy cái?', options: ['5 cái, thừa 3 cái', '6 cái, thừa 1 cái', '5 cái, thừa 2 cái', '4 cái, thừa 7 cái'], answer: 0,
-    explain: '23 = 4 × 5 + 3. Mỗi bạn được 5 cái, thừa 3 cái (số kẹo thừa phải ít hơn 4).' },
-  { q: 'Lớp có 30 bạn. Cô muốn xếp thành các hàng có số bạn bằng nhau, không thừa ai. Cách nào KHÔNG làm được?', options: ['Mỗi hàng 3 bạn', 'Mỗi hàng 4 bạn', 'Mỗi hàng 5 bạn', 'Mỗi hàng 6 bạn'], answer: 1,
-    explain: '30 = 3 × 10 = 5 × 6 = 6 × 5, đều vừa đủ. Còn 30 = 4 × 7 + 2: xếp hàng 4 thì thừa 2 bạn.' },
-  { q: 'Minh có một túi bi. Chia đều cho 3 bạn thì thừa 1 viên. Túi bi của Minh có thể có bao nhiêu viên?', options: ['15 viên', '17 viên', '19 viên', '21 viên'], answer: 2,
-    explain: '19 = 3 × 6 + 1, thừa 1 viên. Thử các số khác: 15 = 3 × 5 và 21 = 3 × 7 vừa hết; 17 = 3 × 5 + 2 thừa 2 viên.' }
+  { q: 'Số nào chia hết cho cả 2 và 5?', options: ['125', '250', '252', '205'], answer: 1,
+    explain: 'Số chia hết cho cả 2 và 5 phải có chữ số tận cùng là 0. Chỉ có 250.' },
+  { q: 'Số nào chia hết cho 3?', options: ['241', '352', '513', '701'], answer: 2,
+    explain: 'Số chia hết cho 3 khi tổng các chữ số chia hết cho 3. 5 + 1 + 3 = 9 chia hết cho 3. Các số khác có tổng 7, 10, 8.' },
+  { q: 'Điền chữ số vào ô trống để số 4☐7 chia hết cho 9.', options: ['2', '5', '7', '0'], answer: 2,
+    explain: 'Số chia hết cho 9 khi tổng các chữ số chia hết cho 9. 4 + ☐ + 7 = 11 + ☐ phải bằng 18, nên ☐ = 7. Số đó là 477.' },
+  { q: 'Số nào chia hết cho 4?', options: ['314', '526', '732', '918'], answer: 2,
+    explain: 'Số chia hết cho 4 khi hai chữ số cuối tạo thành số chia hết cho 4. 32 = 4 × 8, còn 14, 26, 18 không chia hết cho 4.' },
+  { q: 'Có 47 cái kẹo chia đều cho 6 bạn. Mỗi bạn được nhiều nhất bao nhiêu cái và còn thừa mấy cái?', options: ['7 cái, thừa 5 cái', '8 cái, thừa 1 cái', '7 cái, thừa 4 cái', '6 cái, thừa 11 cái'], answer: 0,
+    explain: '47 = 6 × 7 + 5. Mỗi bạn được 7 cái, thừa 5 cái (số thừa phải nhỏ hơn 6).' },
+  { q: 'Thử thách: Một túi bi có từ 20 đến 40 viên. Chia đều cho 2 bạn thì thừa 1 viên, chia đều cho 5 bạn thì thừa 4 viên, chia đều cho 3 bạn thì vừa hết. Túi có bao nhiêu viên bi?', options: ['24 viên', '29 viên', '35 viên', '39 viên'], answer: 3,
+    explain: 'Chia 5 thừa 4 nên chữ số tận cùng là 4 hoặc 9; chia 2 thừa 1 (số lẻ) nên tận cùng là 9: có thể là 29 hoặc 39. Chia hết cho 3: 2 + 9 = 11 (không), 3 + 9 = 12 (có). Vậy túi có 39 viên.' }
 ];
