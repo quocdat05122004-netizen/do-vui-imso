@@ -1,14 +1,16 @@
 module.exports = [
-  { q: 'Số nào chia hết cho cả 2 và 5?', options: ['125', '250', '252', '205'], answer: 1,
-    explain: 'Số chia hết cho cả 2 và 5 phải có chữ số tận cùng là 0. Chỉ có 250.' },
-  { q: 'Số nào chia hết cho 3?', options: ['241', '352', '513', '701'], answer: 2,
-    explain: 'Số chia hết cho 3 khi tổng các chữ số chia hết cho 3. 5 + 1 + 3 = 9 chia hết cho 3. Các số khác có tổng 7, 10, 8.' },
-  { q: 'Điền chữ số vào ô trống để số 4☐7 chia hết cho 9.', options: ['2', '5', '7', '0'], answer: 2,
-    explain: 'Số chia hết cho 9 khi tổng các chữ số chia hết cho 9. 4 + ☐ + 7 = 11 + ☐ phải bằng 18, nên ☐ = 7. Số đó là 477.' },
-  { q: 'Số nào chia hết cho 4?', options: ['314', '526', '732', '918'], answer: 2,
-    explain: 'Số chia hết cho 4 khi hai chữ số cuối tạo thành số chia hết cho 4. 32 = 4 × 8, còn 14, 26, 18 không chia hết cho 4.' },
-  { q: 'Số nào chia hết cho cả 2 và 3?', options: ['235', '234', '321', '142'], answer: 1,
-    explain: 'Chia hết cho 2: chữ số tận cùng chẵn. Chia hết cho 3: tổng các chữ số chia hết cho 3. 234 có tận cùng 4 (chẵn) và 2 + 3 + 4 = 9. Số 235 và 321 lẻ; 142 có tổng 7.' },
-  { q: 'Thử thách: Số nhỏ nhất có 3 chữ số chia hết cho cả 2, 3 và 5 là số nào?', options: ['100', '105', '120', '150'], answer: 2,
-    explain: 'Chia hết cho cả 2 và 5 thì tận cùng là 0: thử 100, 110, 120, … Cần thêm tổng các chữ số chia hết cho 3: 100 (tổng 1), 110 (tổng 2), 120 (tổng 3, được). Vậy số cần tìm là 120.' }
+  { q: 'Số nào chia hết cho 5?', options: ['342', '405', '551', '128'], answer: 1,
+    explain: 'Số chia hết cho 5 có chữ số tận cùng là 0 hoặc 5. Chỉ có 405.' },
+  { q: 'Số nào chia hết cho 9?', options: ['345', '621', '704', '532'], answer: 1,
+    explain: 'Số chia hết cho 9 khi tổng các chữ số chia hết cho 9. 6 + 2 + 1 = 9. Các số khác có tổng 12, 11, 10.' },
+  { q: 'Số nào chia hết cho cả 2 và 3?', options: ['135', '246', '254', '333'], answer: 1,
+    explain: '246 có tận cùng 6 (chẵn) nên chia hết cho 2, và 2 + 4 + 6 = 12 chia hết cho 3. Số 135 và 333 lẻ; 254 có tổng 11.' },
+  { q: 'Điền chữ số vào ô trống để số 3☐5 chia hết cho 3.', options: ['0', '2', '4', '6'], answer: 2,
+    explain: 'Tổng các chữ số 3 + ☐ + 5 = 8 + ☐ phải chia hết cho 3. Thử: 8, 10, 12, 14, chỉ có 12 được, nên ☐ = 4. Số đó là 345.' },
+  { q: 'Có 17 cái bánh chia đều cho 5 bạn. Mỗi bạn được nhiều nhất mấy cái, còn thừa mấy cái?', options: ['3 cái, thừa 2 cái', '3 cái, thừa 1 cái', '2 cái, thừa 7 cái', '4 cái, thừa 3 cái'], answer: 0,
+    explain: 'Mỗi bạn 3 cái thì hết 5 × 3 = 15 cái, còn thừa 17 − 15 = 2 cái (2 cái không đủ chia thêm cho 5 bạn). Phần thừa này sắp học có tên là số dư.' },
+  { q: 'Lớp có 26 bạn xếp thành các hàng, mỗi hàng 4 bạn. Hàng cuối cùng không đủ 4 bạn. Hàng cuối có mấy bạn?', options: ['1 bạn', '2 bạn', '3 bạn', '4 bạn'], answer: 1,
+    explain: '6 hàng đủ thì có 4 × 6 = 24 bạn. Còn 26 − 24 = 2 bạn đứng ở hàng cuối.' },
+  { q: 'Thử thách: Có 20 cái kẹo chia đều cho 6 bạn. Cần thêm ít nhất mấy cái kẹo để chia đều cho 6 bạn mà không thừa cái nào?', options: ['1 cái', '2 cái', '4 cái', '6 cái'], answer: 2,
+    explain: 'Số kẹo chia đều được cho 6 bạn là 6, 12, 18, 24, … Số gần nhất lớn hơn 20 là 24, nên cần thêm 24 − 20 = 4 cái.' }
 ];

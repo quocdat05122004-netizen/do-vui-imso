@@ -6,7 +6,7 @@ const QUESTIONS = require('./questions');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'thaydat';
-const TITLE = process.env.QUIZ_TITLE || 'Đố vui Lớp Toán IMSO thầy Đạt ngày 16/12/2026 – Dấu hiệu chia hết';
+const TITLE = process.env.QUIZ_TITLE || 'Đố vui Lớp Toán IMSO thầy Đạt ngày 23/12/2026';
 // Mỗi bộ câu hỏi có mã riêng, kết quả lưu file riêng (đổi câu hỏi thì bảng kết quả mới)
 const QUIZ_ID = crypto.createHash('sha256').update(JSON.stringify(QUESTIONS) + TITLE).digest('hex').slice(0, 8);
 const LIMIT_MS = Math.round(Number(process.env.TIME_LIMIT_MIN || 5) * 60 * 1000);
